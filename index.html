@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>堂井くん 完全版ゲーム</title>
+<style>
+body{margin:0;background:#111;color:white;font-family:sans-serif;overflow:hidden;}
+#ui{position:absolute;top:0;left:0;width:100%;text-align:center;padding:10px;}
+canvas{display:block;margin:auto;background:#2ecc71;}
+button{padding:10px 20px;font-size:16px;margin:5px;border-radius:10px;border:none;}
+</style>
+</head>
+<body>
+<div id="ui">
+<h2>堂井くんバトル</h2>
+<button onclick="startGame()">スタート</button>
+<button onclick="restart()">リスタート</button>
+<p>移動: 矢印キー / 攻撃: スペース / 必殺: Shift</p>
+</div>
+<canvas id="game" width="400" height="600"></canvas>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let gameRunning=false;
+
+let player,bullets,enemies,enemyBullets,walls;
+
+function init(){
+player={x:200,y:500,r:20,speed:3,hp:100,maxHp:100,super:0};
+bullets=[]; enemies=[]; enemyBullets=[];
+walls=[{x:150,y:250,w:100,h:20}];
+}
+
+function startGame(){init();gameRunning=true;}
+function restart(){init();}
+
+function drawPlayer(){
+ctx.fillStyle="#f5c6a5";
+ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="black";
+ctx.fillRect(player.x-6,player.y-5,3,3);
+ctx.fillRect(player.x+3,player.y-5,3,3);
+ctx.fillRect(player.x-5,player.y+6,10,2);
+
+ctx.fillStyle="red";
+ctx.fillRect(player.x-20,player.y-30,40,5);
+ctx.fillStyle="lime";
+ctx.fillRect(player.x-20,player.y-30,40*(player.hp/player.maxHp),5);
+}
+
+function drawWalls(){
+ctx.fillStyle="#555";
+walls.forEach(w=>ctx.fillRect(w.x,w.y,w.w,w.h));
+}
+
+function spawnEnemy(){
+enemies.push({x:Math.random()*380,y:0,hp:30});
+}
+setInterval(()=>{if(gameRunning)spawnEnemy();},1000);
+
+function drawEnemies(){
+enemies.forEach(e=>{
+ctx.fillStyle="red";
+ctx.fillRect(e.x,e.y,20,20);
+ctx.fillStyle="lime";
+ctx.fillRect(e.x,e.y-5,20*(e.hp/30),3);
+});}
+
+function drawBullets(){ctx.fillStyle="yellow";bullets.forEach(b=>ctx.fillRect(b.x,b.y,5,10));}
+function drawEnemyBullets(){ctx.fillStyle="orange";enemyBullets.forEach(b=>ctx.fillRect(b.x,b.y,4,8));}
+
+function collision(a,b){return a.x<b.x+b.w && a.x+a.w>b.x && a.y<b.y+b.h && a.y+a.h>b.y;}
+
+function update(){
+ctx.clearRect(0,0,400,600);
+if(!gameRunning){requestAnimationFrame(update);return;}
+
+// 描画
+drawWalls();drawPlayer();drawBullets();drawEnemies();drawEnemyBullets();
+
+// 弾更新
+bullets.forEach(b=>b.y-=6);
+enemyBullets.forEach(b=>b.y+=4);
+
+// 敵AI
+enemies.forEach(e=>{
+// プレイヤー追尾
+if(player.x<e.x)e.x-=1; else e.x+=1;
+e.y+=1;
+if(Math.random()<0.02)enemyBullets.push({x:e.x+10,y:e.y});
+});
+
+// 当たり判定
+bullets.forEach((b,bi)=>{
+enemies.forEach((e,ei)=>{
+if(b.x<e.x+20 && b.x+5>e.x && b.y<e.y+20 && b.y+10>e.y){
+e.hp-=10;bullets.splice(bi,1);
+if(e.hp<=0){enemies.splice(ei,1);player.super+=20;}
+}
+});});
+
+// 敵弾→プレイヤー
+enemyBullets.forEach((b,bi)=>{
+if(b.x<player.x+20 && b.x+4>player.x-20 && b.y<player.y+20 && b.y+8>player.y-20){
+player.hp-=5;enemyBullets.splice(bi,1);
+}
+});
+
+// 壁当たり判定（簡易）
+bullets=bullets.filter(b=>!walls.some(w=>b.x>w.x && b.x<w.x+w.w && b.y>w.y && b.y<w.y+w.h));
+
+// UI
+ctx.fillStyle="white";
+ctx.fillText("HP:"+player.hp,10,20);
+ctx.fillText("SUPER:"+player.super,10,40);
+
+// ゲームオーバー
+if(player.hp<=0){
+ctx.font="30px sans-serif";
+ctx.fillText("GAME OVER",100,300);
+gameRunning=false;
+}
+
+requestAnimationFrame(update);
+}
+
+// 操作
+let keys={};
+document.addEventListener("keydown",e=>keys[e.key]=true);
+document.addEventListener("keyup",e=>keys[e.key]=false);
+
+setInterval(()=>{if(keys[" "]&&gameRunning)bullets.push({x:player.x,y:player.y});},200);
+
+document.addEventListener("keydown",e=>{
+if(e.key==="Shift" && player.super>=100){enemies=[];player.super=0;}
+});
+
+function move(){
+if(!gameRunning){requestAnimationFrame(move);return;}
+if(keys["ArrowLeft"])player.x-=player.speed;
+if(keys["ArrowRight"])player.x+=player.speed;
+if(keys["ArrowUp"])player.y-=player.speed;
+if(keys["ArrowDown"])player.y+=player.speed;
+requestAnimationFrame(move);
+}
+
+init();update();move();
+</script>
+</body>
+</html>
